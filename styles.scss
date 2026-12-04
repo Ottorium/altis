@@ -408,10 +408,12 @@ dialog.app-dialog {
     inline-size: 100%;
   }
 
+  // `--lesson-uniform-size` is what fits the tightest lesson of the week, set by the week grid so
+  // every lesson's text is the same size; until it is, each line fits itself.
   .lesson-line {
     --lesson-fit-width: calc((100cqw - 14px) / (var(--lesson-chars, 6) * 0.7));
     --lesson-fit-height: calc((100cqh - 10px) / (var(--lesson-lines, 3) * 1.15));
-    font-size: max(0.5rem, min(var(--lesson-fit-width), var(--lesson-fit-height), calc(1.1rem * var(--lesson-font-scale, 1))));
+    font-size: max(0.5rem, min(var(--lesson-uniform-size, min(var(--lesson-fit-width), var(--lesson-fit-height))), calc(1.1rem * var(--lesson-font-scale, 1))));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -506,7 +508,10 @@ dialog.app-dialog {
 // a teacher, class, room or subject of the lesson
 .entity-chip {
   inline-size: fit-content;
-  min-inline-size: max-content;
+  // a long note wraps rather than running out of the dialog
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
   font-size: 0.85rem;
 
   strong {
@@ -521,6 +526,12 @@ dialog.app-dialog {
   &.is-gone {
     opacity: 0.6;
   }
+}
+
+// texts Untis sends along with a lesson keep their line breaks
+.lesson-detail-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .entity-chip-label {

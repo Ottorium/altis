@@ -148,13 +148,16 @@ fn render_lesson(lesson: &LessonBlock, span: &GroupSpan, lane: &Lane, on_phone: 
     // every line is sized to fit across the lesson, and all of them down it, see `.lesson-line`
     let lines: Vec<(usize, Html)> = visual.lesson_text.lines.iter().map(|line| render_line(lesson, *line, &visual.lesson_text)).filter(|(length, _)| *length > 0).collect();
     let fit_style = format!("--lesson-lines: {};", lines.len().max(1));
+    // what the week grid sizes the text of all lessons by, see `fit_lesson_text`
+    let longest_line = lines.iter().map(|(length, _)| *length).max();
 
     // `clip` keeps part of the lesson: the part that is over, or the part that isn't yet
     let layer = |past: bool, clip: Option<String>| html! {
         <div style={format!("top: {top}%; left: {left}%; height: {height}%; width: {width}%;{}", clip.map(|clip| format!(" clip-path: {clip};")).unwrap_or_default())}
              class={classes!("lesson-container", on_phone.then_some("on-phone"), past.then_some(PAST_CLASS))}>
             <div class={classes!("lesson", text_class, status_class)} style={color_style.clone()}>
-                <div class="dynamic-text" style={fit_style.clone()}>
+                <div class="dynamic-text" style={fit_style.clone()}
+                     data-chars={longest_line.map(|chars| chars.to_string())} data-lines={longest_line.map(|_| lines.len().to_string())}>
                     { for lines.iter().map(|(length, line)| html! { <div class="lesson-line" style={format!("--lesson-chars: {length};")}>{ line.clone() }</div> }) }
                 </div>
             </div>

@@ -35,16 +35,46 @@ fn status_badge(lesson: &LessonBlock) -> Option<(String, &'static str)> {
     Some((label.to_string(), class))
 }
 
+/// What one of the texts Untis sends along with a lesson is, in words
+fn text_label(key: &str) -> &str {
+    match key {
+        "notesAll" => "Notes",
+        "lessonText" => "Lesson text",
+        "substitutionText" => "Substitution",
+        "statusDetail" => "Status",
+        "name" => "Name",
+        "userName" => "User",
+        other => other,
+    }
+}
+
+/// An Untis code such as `NORMAL_TEACHING_PERIOD` written as words
+fn humanize(code: &str) -> String {
+    let words = code.replace('_', " ").to_lowercase();
+    let mut chars = words.chars();
+    chars.next().map(|first| first.to_uppercase().chain(chars).collect()).unwrap_or_default()
+}
+
+/// The lesson's subjects written out in full, its kind if it has none
+fn lesson_title(lesson: &LessonBlock) -> String {
+    let subjects: Vec<String> = lesson.entities.iter().filter(|entity| entity.inner.is_subject() && entity.status != ChangeStatus::Removed).map(|entity| entity.inner.long_name()).filter(|name| !name.is_empty()).collect();
+    match subjects.is_empty() {
+        true => humanize(lesson.kind.as_str()),
+        false => subjects.join(", "),
+    }
+}
+
 fn render_lesson(lesson: &LessonBlock, on_entity_click: &Callback<Entity>) -> Html {
     let hex = lesson.color_hex.trim_start_matches('#');
-    // an entity without a name is one Untis may not show, and then none of them are listed
-    let all_named = !lesson.entities.iter().any(|entity| entity.inner.name().is_empty());
+    // an entity without a name is one Untis doesn't show, it is left out
+    let named = lesson.entities.iter().filter(|entity| !entity.inner.name().is_empty());
     let cancelled = lesson.is_cancelled();
 
     html! {
         <div class="card mb-3 shadow-sm border-0 lesson-detail-card" style={format!("--lesson-color: #{hex};")}>
             <div class="card-body text-light">
-                <h5 class="card-title fw-bold mb-1 text-white">{ lesson.kind.as_str() }</h5>
+                <h5 class="card-title fw-bold mb-1 text-white">{ lesson_title(lesson) }</h5>
+                <div class="small text-light opacity-75 mb-2">{ humanize(lesson.kind.as_str()) }</div>
 
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                     if lesson.is_exam() {
@@ -53,31 +83,30 @@ fn render_lesson(lesson: &LessonBlock, on_entity_click: &Callback<Entity>) -> Ht
                     if let Some((label, class)) = status_badge(lesson) {
                         <span class={format!("badge {class}")}>{ label }</span>
                     }
-                    <span class="text-secondary small">
+                    <span class="text-light small">
                         <i class="bi bi-clock me-1"></i>
-                        { format!("{} - {}", lesson.time_range.start.format("%H:%M"), lesson.time_range.end.format("%H:%M")) }
+                        { format!("{} {} - {}", lesson.time_range.start.format("%a %d.%m."), lesson.time_range.start.format("%H:%M"), lesson.time_range.end.format("%H:%M")) }
                     </span>
                 </div>
 
-                if all_named {
-                    <div class="d-flex flex-wrap gap-2">
-                        { for lesson.entities.iter().map(|entity| render_entity(entity, cancelled, on_entity_click)) }
-                    </div>
-                }
+                <div class="d-flex flex-wrap gap-2">
+                    { for named.map(|entity| render_entity(entity, cancelled, on_entity_click)) }
+                </div>
 
+                // Untis sends its icons by name, not as anything that can be drawn
                 if !lesson.icons.is_empty() {
-                    <div class="mb-2 text-info">
+                    <div class="d-flex flex-wrap gap-2 mt-2">
                         { for lesson.icons.iter().map(|icon| html! {
-                            <i class={format!("{} me-3", icon)}></i>
+                            <span class="badge bg-secondary"><i class="bi bi-tag me-1" aria-hidden="true"></i>{ humanize(icon) }</span>
                         })}
                     </div>
                 }
 
-                { for lesson.texts.iter().filter(|texts| texts.values().any(|text| !text.is_empty())).map(|texts| html! {
+                { for lesson.texts.iter().filter(|texts| texts.values().any(|text| !text.trim().is_empty())).map(|texts| html! {
                     <div class="mt-2 pt-2 border-top border-secondary">
-                        { for texts.iter().filter(|(_, text)| !text.is_empty()).map(|(name, text)| html! {
-                            <div class="small text-secondary">
-                                <strong class="text-light">{ format!("{name}: ") }</strong>
+                        { for texts.iter().filter(|(_, text)| !text.trim().is_empty()).map(|(key, text)| html! {
+                            <div class="small text-light lesson-detail-text">
+                                <strong>{ format!("{}: ", text_label(key)) }</strong>
                                 { text }
                             </div>
                         })}
@@ -148,11 +177,17 @@ fn render_entity(entity: &Tracked<Entity>, cancelled: bool, on_entity_click: &Ca
              title={has_timetable.then_some("Show timetable")}
              {onclick}>
             <i class={format!("bi {icon} me-2")} aria-hidden="true"></i>
-            if gone {
-                <del><strong>{ entity.inner.name() }</strong></del>
-            } else {
-                <strong>{ entity.inner.name() }</strong>
-            }
+            <span>
+                if gone {
+                    <del><strong>{ entity.inner.name() }</strong></del>
+                } else {
+                    <strong>{ entity.inner.name() }</strong>
+                }
+                // the name written out, where Untis has one beside the abbreviation
+                if entity.inner.long_name() != entity.inner.name() {
+                    <span class="ms-1 opacity-75">{ entity.inner.long_name() }</span>
+                }
+            </span>
             if let Some(label) = label {
                 <span class={format!("badge ms-2 entity-chip-label {label_class}")}>{ label }</span>
             }

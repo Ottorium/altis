@@ -8,7 +8,38 @@ use altis_core::models::ascii_timetable;
 use altis_core::models::timetable::{DayTimeTable, Entity, LessonBlock, WeekTimeTable};
 use altis_core::settings::VisualSettings;
 use chrono::{Datelike, NaiveTime};
+use wasm_bindgen::closure::Closure;
+use wasm_bindgen::JsCast;
+use web_sys::HtmlElement;
 use yew::prelude::*;
+
+/// Sets `--lesson-uniform-size` on the grid: the largest text size that fits the longest line of
+/// every lesson across it and all its lines down it, so every lesson is written the same size.
+/// The same estimate as `.lesson-line` makes per lesson. Lessons hidden for the other screen size
+/// are left out.
+fn fit_lesson_text(grid: &NodeRef) {
+    let Some(grid) = grid.cast::<HtmlElement>() else { return };
+    let Ok(texts) = grid.query_selector_all(".lesson .dynamic-text[data-chars]") else { return };
+    let number = |element: &web_sys::Element, name: &str| element.get_attribute(name).and_then(|value| value.parse::<f64>().ok()).filter(|value| *value > 0.0);
+
+    let mut size = f64::INFINITY;
+    for index in 0..texts.length() {
+        let Some(text) = texts.item(index).and_then(|node| node.dyn_into::<web_sys::Element>().ok()) else { continue };
+        let Some(lesson) = text.parent_element().and_then(|lesson| lesson.dyn_into::<HtmlElement>().ok()) else { continue };
+        let (width, height) = (f64::from(lesson.offset_width()), f64::from(lesson.offset_height()));
+        let (Some(chars), Some(lines)) = (number(&text, "data-chars"), number(&text, "data-lines")) else { continue };
+        if width == 0.0 || height == 0.0 {
+            continue;
+        }
+        size = size.min(((width - 14.0) / (chars * 0.7)).min((height - 10.0) / (lines * 1.15)));
+    }
+
+    let style = grid.style();
+    let _ = match size.is_finite() {
+        true => style.set_property("--lesson-uniform-size", &format!("{size}px")),
+        false => style.remove_property("--lesson-uniform-size").map(|_| ()),
+    };
+}
 
 #[derive(Properties, PartialEq, Clone)]
 pub struct WeekGridProps {
@@ -40,6 +71,28 @@ fn shown_days(timetable: &WeekTimeTable, visual: &VisualSettings) -> Vec<DayTime
 pub fn week_grid(props: &WeekGridProps) -> Html {
     let selected_group = use_state(|| None::<Vec<LessonBlock>>);
     let now = use_now();
+    let grid = use_node_ref();
+
+    // after every render the lessons may be others, and on resizing their blocks other sizes
+    {
+        let grid = grid.clone();
+        use_effect(move || fit_lesson_text(&grid));
+    }
+    {
+        let grid = grid.clone();
+        use_effect_with((), move |_| {
+            let on_resize = Closure::<dyn FnMut()>::new(move || fit_lesson_text(&grid));
+            let window = web_sys::window();
+            if let Some(window) = &window {
+                let _ = window.add_event_listener_with_callback("resize", on_resize.as_ref().unchecked_ref());
+            }
+            move || {
+                if let Some(window) = window {
+                    let _ = window.remove_event_listener_with_callback("resize", on_resize.as_ref().unchecked_ref());
+                }
+            }
+        });
+    }
 
     let on_group_click = {
         let selected_group = selected_group.clone();
@@ -126,7 +179,7 @@ pub fn week_grid(props: &WeekGridProps) -> Html {
                 <LessonModal {lessons} {on_close} {on_entity_click} />
             }
 
-            <div class="d-flex flex-grow-1 flex-column h-100 w-100 overflow-hidden" style={lesson_text_style(&props.visual.lesson_text)}>
+            <div ref={grid} class="d-flex flex-grow-1 flex-column h-100 w-100 overflow-hidden" style={lesson_text_style(&props.visual.lesson_text)}>
                 <div class="d-flex w-100 bg-dark border-bottom">
                     <div class="week-time-column"></div>
                     <div class="d-flex flex-grow-1">
