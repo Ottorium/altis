@@ -50,16 +50,8 @@ per platform is who runs it:
   not started on login, so nothing is checked until you open it again.
 - **Android:** the webview is gone the moment the app is closed, so the poll runs natively
   instead. Two ways to do that, chosen under "When the app is closed" in Settings:
-
-  - **Check about every 15 minutes** (the default) hands the schedule to WorkManager. No
-    permanent notification, nothing kept running in between - Android starts the process
-    when it is time. 15 minutes is WorkManager's hard floor and it is a floor rather than a
-    promise: the system batches jobs and Doze stretches the gap while the phone is idle, so
-    expect longer. Exam reminders are only ever as punctual as the poll that finds them.
-  - **Check on the interval above** runs `PollService`, a foreground service that keeps to
-    the configured interval. Exact, and the price is the ongoing notification Android
-    demands for a process that survives the app being closed. Since Android 14 the user can
-    swipe that notification away; the service keeps running regardless.
+  - **Check about every 15 minutes** (the default) hands the schedule to WorkManager. No permanent notification, nothing kept running in between - Android starts the process when it is time. 15 minutes is WorkManager's hard floor and it is a floor rather than a promise: the system batches jobs and Doze stretches the gap while the phone is idle, so expect longer. Exam reminders are only ever as punctual as the poll that finds them.
+  - **Check on the interval above** runs `PollService`, a foreground service that keeps to the configured interval. Exact, and the price is the ongoing notification Android demands for a process that survives the app being closed. Since Android 14 the user can swipe that notification away; the service keeps running regardless.
 
   The service runs in **its own process** (`android:process=":poller"`), and that is not a
   detail to undo: `tao` ends its Android event loop with `std::process::exit()`, so closing
@@ -118,38 +110,25 @@ Most of what the official app decides for you, Altis leaves to you.
 
 **General**
 
-- The tab the app opens on, and what the timetable opens with: you, a class, a teacher, a room,
-  the available rooms or the comparison.
+- The tab the app opens on, and what the timetable opens with: you, a class, a teacher, a room, the available rooms or the comparison.
 - Which tabs the navigation offers, so the ones you never use are out of the way.
 - Whether swiping the timetable changes the week.
 - How long loaded timetables are kept before Untis is asked again.
 - Whether to check for new versions.
-- Whether the canteen's menu is kept, so the Book2Eat tab shows it right away and while the
-  canteen can't be reached, and whether it is loaded anew (this week's and next week's) with
-  every check of Untis the app itself runs.
+- Whether the canteen's menu is kept, so the Book2Eat tab shows it right away and while the canteen can't be reached, and whether it is loaded anew (this week's and next week's) with every check of Untis the app itself runs.
 
 **Notifications**
 
 - The poll interval, and how many weeks ahead are watched.
-- Which kinds of notification you want: timetable changes (cancelled, moved, another room,
-  another teacher, added and removed lessons, each with a switch of its own), exams and how
-  long before them, messages, absences.
-- On Android, what happens when the app is closed: WorkManager or the foreground service (see
-  [How it keeps running](#how-it-keeps-running)).
+- Which kinds of notification you want: timetable changes (cancelled, moved, another room, another teacher, added and removed lessons, each with a switch of its own), exams and how long before them, messages, absences.
+- On Android, what happens when the app is closed: WorkManager or the foreground service (see [How it keeps running](#how-it-keeps-running)).
 
 **Visual Settings**
 
-- **Always Shown Time Range** draws every day over at least the times you set, even where no
-  lessons are, so a short day doesn't stretch its lessons over the whole screen and the grid
-  keeps its scale from week to week. Lessons outside the range still show and widen it.
+- **Always Shown Time Range** draws every day over at least the times you set, even where no lessons are, so a short day doesn't stretch its lessons over the whole screen and the grid keeps its scale from week to week. Lessons outside the range still show and widen it.
 - **Weekday Override** decides whether empty weekdays are shown at all, and which ones.
-- **Lesson Text** decides what is written on a lesson - subject, teacher, room, class, time, in
-  short or in full - and in which font, size and weight. Each line can also leave out names you
-  don't need to see: put `5BHITS` on the room line and a room is only written when the lesson
-  is somewhere else. Rooms get a pin in front, so a room named like a class can't be taken for
-  one. The lesson details always list everything.
-- **Lesson Display** greys out the lessons that are over, marks the current time with a line
-  and hides cancelled lessons, each if you want it to.
+- **Lesson Text** decides what is written on a lesson - subject, teacher, room, class, time, in short or in full - and in which font, size and weight. Each line can also leave out names you don't need to see: put `5BHITS` on the room line and a room is only written when the lesson is somewhere else. Rooms get a pin in front, so a room named like a class can't be taken for one. The lesson details always list everything.
+- **Lesson Display** greys out the lessons that are over, marks the current time with a line and hides cancelled lessons, each if you want it to.
 - **Subject Colour Overrides** give a subject a colour of your own.
 - **Force ASCII Timetable** renders the week as text, for when that is what you want.
 
@@ -180,34 +159,21 @@ canteen can't be reached.
 
 ## How the code is laid out
 
-- `core/` - everything Untis that isn't tied to a browser. It must stay free of
-  `web-sys`/`js-sys`/`wasm-bindgen`. Whatever it needs from a platform - a key-value store, an
-  HTTP client that CORS can't stop, the clock, a notification - it asks for through the `Env`
-  trait. That is what lets the same poll run in the webview on desktop and natively in the
-  Android service.
-  - `models/` - the timetable in the app's own terms, the absences and messages as their APIs
-    answer, and under `untis_api/` the raw timetable responses and their conversion.
+- `core/` - everything Untis that isn't tied to a browser. It must stay free of `web-sys`/`js-sys`/`wasm-bindgen`. Whatever it needs from a platform - a key-value store, an HTTP client that CORS can't stop, the clock, a notification - it asks for through the `Env` trait. That is what lets the same poll run in the webview on desktop and natively in the Android service.
+  - `models/` - the timetable in the app's own terms, the absences and messages as their APIs answer, and under `untis_api/` the raw timetable responses and their conversion.
   - `untis/` - logging in and keeping the session (`auth`), the requests (`client`), weeks.
-  - `notifications/` - the poll: what changed in a timetable, exam reminders, the bookkeeping
-    that keeps it from repeating itself.
-  - `settings/` - everything that can be set, one file per group. Stored as one JSON document,
-    so a field added later needs a default.
+  - `notifications/` - the poll: what changed in a timetable, exam reminders, the bookkeeping that keeps it from repeating itself.
+  - `settings/` - everything that can be set, one file per group. Stored as one JSON document, so a field added later needs a default.
 - `src/` - the Yew frontend.
-  - `native.rs` is the only file that knows there is a Tauri shell around the app: the proxy,
-    files, the scanner, notifications. Hosting the frontend somewhere else means replacing it.
-  - `web_env.rs` binds `Env` to localStorage and `native.rs`; `storage.rs` adds the timetable
-    caches on top.
+  - `native.rs` is the only file that knows there is a Tauri shell around the app: the proxy, files, the scanner, notifications. Hosting the frontend somewhere else means replacing it.
+  - `web_env.rs` binds `Env` to localStorage and `native.rs`; `storage.rs` adds the timetable caches on top.
   - `components/` has a folder per screen, split into the page and the parts it is made of.
-- `src-tauri/` - the shell, kept as thin as it can be: the `proxy`, file and store commands,
-  the tray, and the Android background poller that binds `Env` to a JSON file and reqwest.
+- `src-tauri/` - the shell, kept as thin as it can be: the `proxy`, file and store commands, the tray, and the Android background poller that binds `Env` to a JSON file and reqwest.
 
 Two notes on talking to WebUntis, both of which cost an afternoon to find out:
 
-- The timetable and message APIs take a bearer token, but the older `classreg` API the
-  absences live on only knows the session cookie.
-- Writing through that API additionally needs the session's CSRF token, which WebUntis ships
-  in the config its pages bootstrap from rather than handing it out through an endpoint.
-  Without it, a write is answered with the login page.
+- The timetable and message APIs take a bearer token, but the older `classreg` API the absences live on only knows the session cookie.
+- Writing through that API additionally needs the session's CSRF token, which WebUntis ships in the config its pages bootstrap from rather than handing it out through an endpoint. Without it, a write is answered with the login page.
 
 ## Building
 
@@ -218,6 +184,7 @@ Tauri CLI (`cargo install trunk tauri-cli`). You also need the
 app needs no connection to look right.
 
 **Debug builds:**
+
 - `cargo tauri dev` runs the app with live reload.
 - `cargo tauri android dev` does the same on a connected device or emulator.
 - Add `--debug` to any build command below to get debug bundles.
@@ -230,10 +197,8 @@ toolchain for, and collects them in `release/1.0.0/`. It does not commit, tag or
 
 - `-t deb,appimage` builds only some of `deb`, `appimage`, `exe`, `apk`.
 - `-n` skips the bump and rebuilds the version that is already in the manifests.
-- Targets whose toolchain is missing are skipped with a warning, so a machine set up
-  for Linux only still gets the .deb and AppImage.
-- `ALTIS_FRONTEND_RELEASE=1` builds the frontend with `trunk build --release`. The
-  default is a debug wasm, which is several times larger and slower.
+- Targets whose toolchain is missing are skipped with a warning, so a machine set up for Linux only still gets the .deb and AppImage.
+- `ALTIS_FRONTEND_RELEASE=1` builds the frontend with `trunk build --release`. The default is a debug wasm, which is several times larger and slower.
 
 Paths it guesses can be overridden: `ANDROID_HOME`, `NDK_HOME`, `ALTIS_BUILD_TOOLS`,
 `ALTIS_KEYSTORE`, `ALTIS_KEY_ALIAS`, `ALTIS_KEYSTORE_PASS_FILE`.
@@ -255,7 +220,7 @@ Either run the AppImage, or turn the .deb into a pacman package. For the package
 
 ```sh
 pkgname=altis
-pkgver=1.2.2
+pkgver=1.2.3
 pkgrel=1
 pkgdesc="An alternate Untis client"
 arch=('x86_64')
